@@ -1,5 +1,5 @@
 const TOKEN_KEY = 'sms_auth_token';
-const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const API_BASE = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_URL || '').replace(/\/$/, '');
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -30,4 +30,3 @@ export async function api<T = unknown>(
   }
   return data as T;
 }
- 
