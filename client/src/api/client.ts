@@ -1,4 +1,5 @@
 const TOKEN_KEY = 'sms_auth_token';
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -14,7 +15,7 @@ export async function api<T = unknown>(
   options: { method?: string; body?: unknown } = {}
 ): Promise<T> {
   const token = getStoredToken();
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}/api${path}`, {
     method: options.method || 'GET',
     headers: {
       'Content-Type': 'application/json',
@@ -29,3 +30,4 @@ export async function api<T = unknown>(
   }
   return data as T;
 }
+ 
