@@ -140,15 +140,16 @@ export function Layout({
               )}
             </button>
 
-            <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-stone-200">
-              <div className="text-right leading-tight">
+            <div className="flex items-center gap-1.5 sm:gap-2 pl-2 border-l border-stone-200">
+              <div className="hidden sm:block text-right leading-tight">
                 <div className="text-xs font-semibold text-stone-900">{user?.name}</div>
                 <div className="text-[10px] font-medium text-saffron-600">{user?.role}</div>
               </div>
               <button
                 onClick={logout}
-                className="p-2 rounded-lg text-stone-400 hover:text-stone-900 hover:bg-stone-100"
+                className="p-2 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-100"
                 title="Sign Out"
+                aria-label="Sign Out"
               >
                 <LogOut className="w-4 h-4" />
               </button>
