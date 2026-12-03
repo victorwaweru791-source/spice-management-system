@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from './context/AuthContext';
 import { Layout, NavKey } from './components/Layout';
-import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { ShopPage, CartItem } from './pages/ShopPage';
 import { InventoryPage } from './pages/InventoryPage';
@@ -21,12 +20,26 @@ import { CartDrawer } from './components/CartDrawer';
 import { Batch, SalesOrder, Spice, SpicePack, UnitType } from './types';
 import { api } from './api/client';
 
+const CART_STORAGE_KEY = 'spicecraft_guest_cart';
+
 export default function App() {
   const { user, loading } = useAuth();
-  const [authScreen, setAuthScreen] = useState<'landing' | 'login' | 'register'>('landing');
+  // 'shop' shows the storefront; 'login' or 'register' opens the sign-in screen when requested
+  const [authScreen, setAuthScreen] = useState<'shop' | 'login' | 'register'>('shop');
+  const [returnToCartAfterLogin, setReturnToCartAfterLogin] = useState(false);
+
   const [activePage, setActivePage] = useState<NavKey>('shop');
   const [searchQuery, setSearchQuery] = useState('');
-  const [cart, setCart] = useState<CartItem[]>([]);
+
+  // Load saved cart from localStorage so guest items survive sign-in
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const saved = localStorage.getItem(CART_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [cartOpen, setCartOpen] = useState(false);
 
   const [barcodeBatch, setBarcodeBatch] = useState<Batch | null>(null);
@@ -35,9 +48,21 @@ export default function App() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [alertCount, setAlertCount] = useState(0);
 
+  // Sync cart changes to localStorage
+  useEffect(() => {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+  }, [cart]);
+
+  // When user signs in, return to shop (and reopen cart if they came from checkout)
   useEffect(() => {
     if (!user) return;
+    setAuthScreen('shop');
     setActivePage('shop');
+    if (returnToCartAfterLogin) {
+      setCartOpen(true);
+      setReturnToCartAfterLogin(false);
+    }
+
     if (user.role === 'Admin') {
       api<any>('/inventory/alerts')
         .then((a) => {
@@ -75,35 +100,46 @@ export default function App() {
     );
   }
 
-  if (!user) {
-    if (authScreen === 'landing') {
-      return (
-        <LandingPage
-          onSignIn={() => setAuthScreen('login')}
-          onCreateAccount={() => setAuthScreen('register')}
-        />
-      );
-    }
+  // Only show LoginPage if a guest explicitly clicked Sign In / Register or Checkout
+  if (!user && (authScreen === 'login' || authScreen === 'register')) {
     return (
       <LoginPage
         key={authScreen}
-        initialMode={authScreen === 'register' ? 'register' : 'login'}
-        onBack={() => setAuthScreen('landing')}
+        initialMode={authScreen}
+        onBack={() => {
+          setReturnToCartAfterLogin(false);
+          setAuthScreen('shop');
+        }}
       />
     );
   }
 
-  const isAdmin = user.role === 'Admin';
+  const isAdmin = user?.role === 'Admin';
+  const protectedPages: NavKey[] = ['inventory', 'blending', 'procurement', 'quality', 'sales', 'analytics', 'chats', 'admin'];
   const adminOnlyPages: NavKey[] = ['inventory', 'procurement', 'quality', 'analytics', 'chats', 'admin'];
-  const effectivePage: NavKey = !isAdmin && adminOnlyPages.includes(activePage) ? 'shop' : activePage;
+
+  // Guests can only view 'shop'; non-admin users can't view admin pages
+  let effectivePage: NavKey = activePage;
+  if (!user && protectedPages.includes(activePage)) {
+    effectivePage = 'shop';
+  } else if (!isAdmin && adminOnlyPages.includes(activePage)) {
+    effectivePage = 'shop';
+  }
 
   return (
     <>
       <Layout
         activePage={effectivePage}
-        onNavigate={setActivePage}
+        onNavigate={(page) => {
+          if (!user && page !== 'shop') {
+            setAuthScreen('login');
+            return;
+          }
+          setActivePage(page);
+        }}
         onOpenScanner={() => setScannerOpen(true)}
         onOpenCart={() => setCartOpen(true)}
+        onOpenLogin={() => setAuthScreen('login')}
         cartCount={cart.length}
         alertCount={alertCount}
         searchQuery={searchQuery}
@@ -126,12 +162,12 @@ export default function App() {
             onOpenTraceability={setTraceBatchId}
           />
         )}
-        {effectivePage === 'blending' && (
+        {effectivePage === 'blending' && user && (
           <BlendingPage onOpenTraceability={setTraceBatchId} />
         )}
         {effectivePage === 'procurement' && isAdmin && <ProcurementPage />}
         {effectivePage === 'quality' && isAdmin && <QualityPage />}
-        {effectivePage === 'sales' && <SalesPage onOpenInvoice={setInvoiceOrder} />}
+        {effectivePage === 'sales' && user && <SalesPage onOpenInvoice={setInvoiceOrder} />}
         {effectivePage === 'analytics' && isAdmin && <AnalyticsPage />}
         {effectivePage === 'chats' && isAdmin && <ChatModerationPage />}
         {effectivePage === 'admin' && isAdmin && <AdminPage />}
@@ -156,6 +192,11 @@ export default function App() {
         onRemove={(idx) => setCart((prev) => prev.filter((_, i) => i !== idx))}
         onClear={() => setCart([])}
         onOrderCreated={() => setActivePage('sales')}
+        onRequireLogin={() => {
+          setCartOpen(false);
+          setReturnToCartAfterLogin(true);
+          setAuthScreen('login');
+        }}
       />
 
       <BarcodeLabelModal batch={barcodeBatch} onClose={() => setBarcodeBatch(null)} />
