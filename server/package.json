@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node src/index.js",
+    "start": "node src/db/seed.js && node src/index.js",
     "dev": "node --watch src/index.js",
     "seed": "node src/db/seed.js",
     "test": "node --test tests/api.test.js"
