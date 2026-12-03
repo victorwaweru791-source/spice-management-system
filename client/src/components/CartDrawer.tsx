@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, ShoppingCart, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, ShoppingCart, Trash2, CheckCircle2, AlertCircle, Lock } from 'lucide-react';
 import { api } from '../api/client';
 import { Customer, SalesOrder } from '../types';
 import { CartItem } from '../pages/ShopPage';
@@ -14,6 +14,7 @@ export function CartDrawer({
   onRemove,
   onClear,
   onOrderCreated,
+  onRequireLogin,
 }: {
   open: boolean;
   onClose: () => void;
@@ -22,6 +23,7 @@ export function CartDrawer({
   onRemove: (idx: number) => void;
   onClear: () => void;
   onOrderCreated: (order: SalesOrder) => void;
+  onRequireLogin?: () => void;
 }) {
   const { user } = useAuth();
   const isClient = user?.role === 'Client';
@@ -33,7 +35,8 @@ export function CartDrawer({
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
-    if (!open) return;
+    // Only fetch customers if the drawer is open AND a user is logged in
+    if (!open || !user) return;
     api<{ customers: Customer[] }>('/sales/customers')
       .then((res) => {
         setCustomers(res.customers);
@@ -42,12 +45,13 @@ export function CartDrawer({
         }
       })
       .catch(() => {});
-  }, [open]);
+  }, [open, user]);
 
   if (!open) return null;
 
   const selectedCustomer = customers.find((c) => String(c.id) === customerId);
-  const effectiveChannel = isClient ? 'Retail' : channel;
+  // Default guests & clients to Retail pricing preview
+  const effectiveChannel = !user || isClient ? 'Retail' : channel;
 
   const getItemUnitPrice = (item: CartItem) =>
     item.pack
@@ -60,6 +64,12 @@ export function CartDrawer({
   const total = subtotal - discount + tax;
 
   async function handleCheckout() {
+    // If guest is not signed in, send them to Sign In / Register first
+    if (!user) {
+      onRequireLogin?.();
+      return;
+    }
+
     if (items.length === 0 || !customerId) return;
     setSubmitting(true);
     setError('');
@@ -175,7 +185,12 @@ export function CartDrawer({
 
         {items.length > 0 && (
           <div className="p-5 border-t border-stone-200 bg-stone-50 space-y-3">
-            {isClient ? (
+            {!user ? (
+              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                <Lock className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>Sign in or create a free account to complete your purchase.</span>
+              </div>
+            ) : isClient ? (
               <div className="p-2.5 rounded-lg bg-white border border-stone-200 text-xs flex items-center justify-between">
                 <div>
                   <span className="text-stone-400">Ordering as: </span>
@@ -243,7 +258,11 @@ export function CartDrawer({
               disabled={submitting}
               className="w-full py-3 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white font-bold text-sm shadow-sm transition"
             >
-              {submitting ? 'Allocating FEFO Batches...' : `Checkout • ${formatCurrency(total)}`}
+              {!user
+                ? `Sign In to Checkout • ${formatCurrency(total)}`
+                : submitting
+                ? 'Allocating FEFO Batches...'
+                : `Checkout • ${formatCurrency(total)}`}
             </button>
           </div>
         )}
