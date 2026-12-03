@@ -44,6 +44,7 @@ export function ShopPage({
   const [justAddedId, setJustAddedId] = useState<number | null>(null);
   const [detailSpice, setDetailSpice] = useState<Spice | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
   const [showAddSpice, setShowAddSpice] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -64,9 +65,14 @@ export function ShopPage({
 
   async function loadAll() {
     setLoading(true);
+    setFetchError('');
     try {
       const sRes = await api<{ spices: Spice[] }>('/inventory/spices');
-      setSpices(sRes.spices);
+      setSpices(Array.isArray(sRes.spices) ? sRes.spices : []);
+    } catch (err: any) {
+      setFetchError(
+        err?.message || 'Could not load spices from the server. Check VITE_API_URL and backend status.'
+      );
     } finally {
       setLoading(false);
     }
@@ -157,6 +163,17 @@ export function ShopPage({
       {/* Product Cards Grid */}
       {loading ? (
         <div className="py-16 text-center text-sm text-stone-500">Loading spice catalog...</div>
+      ) : fetchError ? (
+        <div className="py-12 px-4 text-center bg-white rounded-2xl border border-red-200 space-y-3">
+          <div className="text-sm font-semibold text-red-700">{fetchError}</div>
+          <button
+            type="button"
+            onClick={loadAll}
+            className="px-4 py-2 rounded-xl bg-saffron-500 hover:bg-saffron-600 text-white text-xs font-bold"
+          >
+            Retry Loading Spices
+          </button>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="py-16 text-center bg-white rounded-2xl border border-stone-200 text-sm text-stone-500">
           No spices matched "{searchQuery}".
