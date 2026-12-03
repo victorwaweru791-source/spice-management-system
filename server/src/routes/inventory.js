@@ -5,7 +5,7 @@ import { generateCode, generateBarcode, addDaysISO } from '../utils/ids.js';
 
 const router = Router();
 
-router.get('/spices', requireAuth, (req, res) => {
+router.get('/spices', (req, res) => {
   const spices = req.db
     .prepare(
       `SELECT s.*,
