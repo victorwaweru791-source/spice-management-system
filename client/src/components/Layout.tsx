@@ -10,6 +10,7 @@ import {
   Users,
   ScanLine,
   LogOut,
+  LogIn,
   ShoppingCart,
   Search,
   MessageSquare,
@@ -33,10 +34,11 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   roles: Role[];
+  public?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { key: 'shop', label: 'Shop Spices', icon: Store, roles: ['Admin', 'Warehouse Manager', 'Quality Assurance', 'Sales', 'Client'] },
+  { key: 'shop', label: 'Shop Spices', icon: Store, roles: ['Admin', 'Warehouse Manager', 'Quality Assurance', 'Sales', 'Client'], public: true },
   { key: 'inventory', label: 'Batches & Stock', icon: Boxes, roles: ['Admin'] },
   { key: 'blending', label: 'Blend Kitchen', icon: Flame, roles: ['Admin', 'Warehouse Manager'] },
   { key: 'procurement', label: 'Suppliers & POs', icon: Ship, roles: ['Admin'] },
@@ -52,6 +54,7 @@ export function Layout({
   onNavigate,
   onOpenScanner,
   onOpenCart,
+  onOpenLogin,
   cartCount,
   alertCount,
   searchQuery,
@@ -62,6 +65,7 @@ export function Layout({
   onNavigate: (page: NavKey) => void;
   onOpenScanner: () => void;
   onOpenCart: () => void;
+  onOpenLogin?: () => void;
   cartCount: number;
   alertCount: number;
   searchQuery: string;
@@ -69,7 +73,9 @@ export function Layout({
   children: React.ReactNode;
 }) {
   const { user, logout } = useAuth();
-  const visibleNav = NAV_ITEMS.filter((item) => user && item.roles.includes(user.role));
+  const visibleNav = NAV_ITEMS.filter((item) =>
+    user ? item.roles.includes(user.role) : Boolean(item.public)
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F5F5] text-stone-900">
@@ -115,7 +121,7 @@ export function Layout({
             </div>
           </div>
 
-          {/* Right Actions: Scan (Admin), Cart, User */}
+          {/* Right Actions: Scan (Admin), Cart, Sign In / User */}
           <div className="flex items-center gap-2">
             {user?.role === 'Admin' && (
               <button
@@ -141,18 +147,30 @@ export function Layout({
             </button>
 
             <div className="flex items-center gap-1.5 sm:gap-2 pl-2 border-l border-stone-200">
-              <div className="hidden sm:block text-right leading-tight">
-                <div className="text-xs font-semibold text-stone-900">{user?.name}</div>
-                <div className="text-[10px] font-medium text-saffron-600">{user?.role}</div>
-              </div>
-              <button
-                onClick={logout}
-                className="p-2 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-100"
-                title="Sign Out"
-                aria-label="Sign Out"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
+              {!user ? (
+                <button
+                  onClick={onOpenLogin}
+                  className="px-3.5 py-2 rounded-xl border border-stone-300 hover:border-saffron-500 bg-white text-xs font-bold text-stone-800 inline-flex items-center gap-1.5 transition"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-saffron-500" />
+                  <span>Sign In</span>
+                </button>
+              ) : (
+                <>
+                  <div className="hidden sm:block text-right leading-tight">
+                    <div className="text-xs font-semibold text-stone-900">{user.name}</div>
+                    <div className="text-[10px] font-medium text-saffron-600">{user.role}</div>
+                  </div>
+                  <button
+                    onClick={logout}
+                    className="p-2 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-100"
+                    title="Sign Out"
+                    aria-label="Sign Out"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
