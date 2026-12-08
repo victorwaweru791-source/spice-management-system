@@ -16,12 +16,34 @@ import assistantRoutes from './routes/assistant.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const allowedOrigins = [
+  'https://spice-management-system-z5lf.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+const corsOptions = {
+  origin(origin, callback) {
+    // Allow requests with no origin (e.g., mobile apps, curl, Render health checks)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true,
+};
+
 export function createApp({ dbPath } = {}) {
   const db = getDb(dbPath);
   seedDatabase(db);
 
   const app = express();
-  app.use(cors());
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
   app.use(express.json({ limit: '2mb' }));
 
   // Attach database handle to request
